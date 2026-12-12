@@ -72,6 +72,13 @@ header{display:flex;align-items:center;gap:8px}
 .hooray{animation:hooray .8s cubic-bezier(.3,1.6,.5,1) both}
 @keyframes hooray{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
 @media (prefers-reduced-motion:reduce){.c.pop,#banner,.hooray{animation:none}.c.pop{background:#7fdc93}}
+
+.big.row{display:flex;align-items:center;gap:12px}
+.big .grow{flex:1;min-width:0}.big .grow b{display:block;font-weight:700}
+.tick{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:700;font-size:20px;color:#fff}
+.isdone{background:#eef9f0;border-color:#2e9d4f}
+.isdone .tick{background:#2e9d4f;border-color:#2e9d4f}
+.hint{color:var(--muted);font-size:16px}
 #app{padding-top:max(6px,env(safe-area-inset-top));padding-bottom:max(6px,env(safe-area-inset-bottom))}
 </style></head><body>
 <div id="app">
@@ -439,7 +446,7 @@ function check(shown){
 
 /* ---------- screens ---------- */
 function screen(...kids){
-  clearTimeout(idle);
+  clearTimeout(idle);$('screen').dataset.kind='';
   $('play').hidden=true;$('progress').hidden=true;
   $('screen').hidden=false;$('screen').replaceChildren(...kids);$('screen').scrollTop=0;
 }
@@ -466,11 +473,19 @@ function finished(){
 }
 function list(){
   $('title').textContent='Mis crucigramas';$('author').textContent='';
-  screen(...puzzles.map(p=>{
-    const b=el('button',{className:'big',textContent:(meta.done[p.id]?'✅ ':'')+p.title,onclick:()=>open(p)});
-    b.append(el('span',{textContent:['Fácil','Intermedio','Difícil'][p.level-1]+(p.author?' · de '+p.author:'')+(meta.done[p.id]?' · terminado':'')}));
+  const left=puzzles.filter(p=>!meta.done[p.id]).length;
+  screen(el('p',{className:'hint',textContent:left?'Tocá uno para jugar. Los que tienen ✓ ya los terminaste, y los podés jugar de nuevo.':'¡Terminaste todos! Tocá uno para jugarlo de nuevo.'}),...puzzles.map(p=>{
+    const done=!!meta.done[p.id];
+    const b=el('button',{className:'big row'+(done?' isdone':''),onclick:()=>{
+      if(done&&P&&P.id!==p.id||done&&$('play').hidden)store.set('cru-'+p.id,null); // replay from scratch
+      else if(done&&P&&P.id===p.id)store.set('cru-'+p.id,null);
+      open(p);
+    }},
+      el('div',{className:'grow'},el('b',{textContent:p.title}),el('span',{textContent:['Fácil','Intermedio','Difícil'][p.level-1]+(p.author?' · de '+p.author:'')+(done?' · terminado, tocá para jugarlo otra vez':'')})),
+      el('i',{className:'tick',textContent:done?'✓':'',ariaLabel:done?'Terminado':''}));
     return b;
-  }),...(meta.done[P&&P.id]?[el('button',{className:'big',textContent:'Empezar este de nuevo',onclick:()=>{delete meta.done[P.id];store.set('cru-'+P.id,null);open(P)}})]:[]));
+  }));
+  $('screen').dataset.kind='list';
 }
 function review(){ // for the family: address ending in #revisar
   $('title').textContent='Revisión';
@@ -519,7 +534,7 @@ $('next').onclick=()=>choose(sel+1);
 $('help').onclick=help;
 $('bMute').onclick=()=>{muted=!muted;store.set('cru-mute',muted);showMute();if(!muted){audio();SND.key()}};
 showMute();
-$('bList').onclick=()=>$('screen').hidden||location.hash==='#revisar'?list():open(P);
+$('bList').onclick=()=>!$('screen').hidden&&$('screen').dataset.kind==='list'&&P?open(P):list();
 addEventListener('keydown',ev=>{
   if($('play').hidden||ev.metaKey||ev.ctrlKey||ev.altKey)return;
   if(ev.key==='Backspace'){ev.preventDefault();erase()}
