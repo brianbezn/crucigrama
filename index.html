@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="es-AR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Crucigrama</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Crucigrama">
+<meta name="theme-color" content="#f6f7fb">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* layout: one phone screen, no scrolling: title, grid, clue, help, keyboard */
+:root{color-scheme:light;--paper:#f6f7fb;--white:#fff;--ink:#16181d;--muted:#555b68;--line:#8d94a3;--word:#fff1a8;--cell:#ffd21f;--ok:#c9efd0;--okink:#125c2a;--no:#ffd9bd;--blue:#1f4fbf;
+--font:"Atkinson Hyperlegible",Verdana,system-ui,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--paper);color:var(--ink);font:18px/1.35 var(--font);touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#app{height:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;padding:6px max(8px,env(safe-area-inset-right,0px)) 6px max(8px,env(safe-area-inset-left,0px))}
+button{font:inherit;color:inherit;background:var(--white);border:2px solid var(--line);border-radius:10px;cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+header{display:flex;align-items:center;gap:8px}
+.quiet{padding:7px 10px;font-size:15px;white-space:nowrap}
+.ttl{flex:1;min-width:0;text-align:center;line-height:1.15}
+.ttl b{display:block;font-size:18px}.ttl span{font-size:13px;color:var(--muted)}
+#progress{font-size:15px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+#play,#screen{flex:1;min-height:0;display:flex;flex-direction:column}
+#gridbox{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;margin:4px 0}
+#grid{display:grid;gap:2px}
+.c{position:relative;padding:0;border:1.5px solid var(--line);border-radius:4px;background:var(--white);font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center}
+.c small{position:absolute;top:1px;left:2px;font-size:9px;font-weight:400;color:var(--muted)}
+.c.word{background:var(--word)}
+.c.done{background:var(--ok);color:var(--okink)}
+.c.bad{background:var(--no)}
+.c.cur{background:var(--cell);border:3px solid var(--ink)}
+#cluebar{display:flex;gap:6px;align-items:stretch}
+.arrow{width:42px;flex:none;font-size:28px;padding:0}
+#cluetext{flex:1;min-width:0;background:var(--white);border-radius:10px;padding:6px 10px;min-height:84px;max-height:128px;overflow-y:auto}
+#where{font-size:13px;color:var(--muted)}
+#clue{font-size:20px;line-height:1.25;font-weight:700}
+#easy{font-size:17px;color:var(--blue);margin-top:2px}
+#helprow{display:flex;align-items:center;gap:8px;margin:6px 0;min-height:46px}
+#msg{flex:1;min-width:0;font-size:16px;line-height:1.2}
+#msg.good{color:var(--okink);font-weight:700}
+#help{padding:9px 14px;font-weight:700;border-color:var(--blue);color:var(--blue)}
+#help.nudge{background:var(--blue);color:#fff;animation:pulse 1.4s ease-in-out 3}
+@keyframes pulse{50%{transform:scale(1.07)}}
+@media (prefers-reduced-motion:reduce){#help.nudge{animation:none}}
+#keys{display:flex;flex-direction:column;gap:6px}
+.kr{display:flex;gap:4px;justify-content:center}
+.kr button{flex:1;max-width:48px;height:clamp(40px,6.8svh,54px);padding:0;font-size:21px;font-weight:700;border-width:1px;border-radius:7px}
+.kr button.wide{max-width:76px;flex:1.7}
+#screen{overflow-y:auto;gap:10px;padding:12px 2px 24px}
+#screen h2{margin:4px 0;font-size:24px;text-align:center;text-wrap:balance}
+#screen p{margin:0;text-align:center}
+.big{padding:14px;font-size:20px;text-align:left;flex:none}
+.big span{display:block;font-size:15px;color:var(--muted)}
+.big.primary{background:var(--blue);border-color:var(--blue);color:#fff;text-align:center;font-weight:700}
+.review{background:var(--white);border-radius:10px;padding:10px;font-size:15px;flex:none}
+.review pre{font:700 14px/1.2 ui-monospace,Menlo,monospace;overflow-x:auto}
+.warn{color:#a33b00;font-weight:700}
+@media (max-height:700px){.kr button{height:42px}#keys{gap:5px}#helprow{margin:4px 0;min-height:40px}#help{padding:6px 12px}#cluetext{min-height:70px}#clue{font-size:17px}#easy{font-size:15px}}
+#app{padding-top:max(6px,env(safe-area-inset-top));padding-bottom:max(6px,env(safe-area-inset-bottom))}
+</style></head><body>
+<div id="app">
+  <header>
+    <button id="bList" class="quiet">☰ Crucigramas</button>
+    <div class="ttl"><b id="title"></b><span id="author"></span></div>
+    <span id="progress"></span>
+  </header>
+
+  <main id="play">
+    <div id="gridbox"><div id="grid" aria-label="Crucigrama"></div></div>
+    <div id="cluebar">
+      <button id="prev" class="arrow" aria-label="Palabra anterior">‹</button>
+      <div id="cluetext" aria-live="polite">
+        <div id="where"></div>
+        <div id="clue"></div>
+        <div id="easy"></div>
+      </div>
+      <button id="next" class="arrow" aria-label="Palabra siguiente">›</button>
+    </div>
+    <div id="helprow"><span id="msg" aria-live="polite"></span><button id="help"></button></div>
+    <div id="keys"></div>
+  </main>
+
+  <main id="screen" hidden></main>
+</div>
+<script src="config.js"></script>
+<script>
+const BUILT_IN="crucigrama,palabra,pista,pista facil,nivel,autor\nEn la cocina,milanesa,Se pasa por huevo y pan rallado antes de freírla,\"Con salsa, jamón y queso es a la napolitana\",1,\nEn la cocina,empanada,Va rellena y se cierra con un repulgue,Las de Salta y Tucumán son famosas,1,\nEn la cocina,cebolla,Te hace llorar cuando la cortás,\"Tiene muchas capas y va en la salsa\",1,\nEn la cocina,sartén,Tiene mango y sirve para freír,El que la tiene por el mango manda,1,\nEn la cocina,asado,Reunión del domingo alrededor de la parrilla,Al que lo hace se le pide un aplauso,1,\nEn la cocina,horno,Ahí se cocina el bizcochuelo,Suele estar debajo de las hornallas,1,\nEn la cocina,mate,Se ceba y se toma con bombilla,Se comparte en ronda y lleva yerba,1,\nEn la cocina,flan,\"Postre que se sirve con crema o dulce de leche\",\"Lleva huevos, leche y caramelo\",1,\nRefranes de siempre,madruga,\"Al que ______, Dios lo ayuda\",Quiere decir que se levanta muy temprano,2,\nRefranes de siempre,corriente,\"Camarón que se duerme, se lo lleva la ______\",Es el agua del río que avanza,2,\nRefranes de siempre,cuchillo,\"En casa de herrero, ______ de palo\",Sirve para cortar la carne,2,\nRefranes de siempre,dientes,A caballo regalado no se le miran los ______,Te los cepillás todos los días,2,\nRefranes de siempre,perro,______ que ladra no muerde,El mejor amigo del hombre,2,\nRefranes de siempre,tarde,Más vale ______ que nunca,Viene después del mediodía,2,\nRefranes de siempre,gatos,De noche todos los ______ son pardos,Dicen miau,2,\nRefranes de siempre,agua,\"______ que no has de beber, dejala correr\",Sale de la canilla,2,\nNoche de tango,bandoneón,\"Instrumento con fuelle, el alma del tango\",Lo tocaba Aníbal Troilo,3,\nNoche de tango,Piazzolla,Compositor de «Adiós Nonino»,Su nombre era Astor,3,\nNoche de tango,caminito,Calle de La Boca con casas de colores,También es el nombre de un tango muy famoso,3,\nNoche de tango,milonga,Lugar donde se va a bailar tango,También es un ritmo más rápido y alegre,3,\nNoche de tango,Gardel,El Zorzal Criollo,Cantaba «El día que me quieras»,3,\nNoche de tango,arrabal,Barrio de las orillas muy nombrado en las letras,Es como decir suburbio,3,\nNoche de tango,pista,Ahí giran las parejas que bailan,Los aviones aterrizan en otra,3,\nNoche de tango,vals,Ritmo de tres tiempos que se baila girando,No puede faltar en los quince,3,\n";
+const $=id=>document.getElementById(id);
+const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n};
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- puzzles from CSV ---------- */
+function parseCSV(text){
+  const rows=[];let row=[],cell='',q=false;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(q){if(ch==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=ch}
+    else if(ch==='"')q=true;
+    else if(ch===','){row.push(cell);cell=''}
+    else if(ch==='\n'){row.push(cell);rows.push(row);row=[];cell=''}
+    else if(ch!=='\r')cell+=ch;
+  }
+  if(cell||row.length){row.push(cell);rows.push(row)}
+  return rows;
+}
+// grid letters: no accents, Ñ stays
+const clean=w=>w.toUpperCase().replace(/Ñ/g,'\u0001').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\u0001/g,'Ñ').replace(/[^A-ZÑ]/g,'');
+function hash(s){let h=2166136261;for(const ch of s)h=Math.imul(h^ch.codePointAt(0),16777619);return (h>>>0).toString(36)}
+function toPuzzles(csv){
+  const rows=parseCSV(csv);if(!rows.length)return [];
+  const head=rows[0].map(h=>clean(h));
+  const col=n=>head.indexOf(n);
+  const [iT,iW,iC,iE,iL,iA]=['CRUCIGRAMA','PALABRA','PISTA','PISTAFACIL','NIVEL','AUTOR'].map(col);
+  if(iT<0||iW<0||iC<0)return [];
+  const by=new Map();
+  for(const r of rows.slice(1)){
+    const title=(r[iT]||'').trim(),a=clean(r[iW]||''),clue=(r[iC]||'').trim();
+    if(!title||a.length<2||!clue)continue;
+    if(!by.has(title))by.set(title,{title,words:[],level:0,author:''});
+    const p=by.get(title);
+    if(p.words.some(w=>w.a===a))continue;
+    p.words.push({a,clue,easy:(r[iE]||'').trim()});
+    p.level=p.level||Math.min(3,Math.max(1,parseInt(r[iL])||0))||0;
+    p.author=p.author||(r[iA]||'').trim();
+  }
+  return [...by.values()].filter(p=>p.words.length>=3).map(p=>({...p,level:p.level||2,id:hash(p.title+'|'+p.words.map(w=>w.a).join())}));
+}
+
+/* ---------- grid builder (same words always give the same grid) ---------- */
+const MAXW=10,MAXH=10;
+function rng(seed){let a=parseInt(seed,36)||1;return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}}
+function fits(cells,box,w,r,c,d){
+  const dr=d?1:0,dc=d?0:1,n=w.length;
+  const h=Math.max(box[2],r+dr*(n-1))-Math.min(box[0],r)+1,wd=Math.max(box[3],c+dc*(n-1))-Math.min(box[1],c)+1;
+  if(h>MAXH||wd>MAXW)return 0;
+  const at=(y,x)=>cells.get(y+','+x);
+  if(at(r-dr,c-dc)||at(r+dr*n,c+dc*n))return 0;
+  let cross=0;
+  for(let i=0;i<n;i++){
+    const y=r+dr*i,x=c+dc*i,old=at(y,x);
+    if(old){if(old.ch!==w[i]||old.d[d])return 0;cross++}
+    else if(at(y+dc,x+dr)||at(y-dc,x-dr))return 0;
+  }
+  return cross<n?cross:0;
+}
+function attempt(words,rand){
+  const cells=new Map(),placed=[],box=[0,0,0,0];
+  const put=(wi,r,c,d)=>{
+    const w=words[wi].a;
+    for(let i=0;i<w.length;i++){const y=r+(d?i:0),x=c+(d?0:i),k=y+','+x,old=cells.get(k)||{ch:w[i],d:[0,0]};old.d[d]=1;cells.set(k,old);
+      box[0]=Math.min(box[0],y);box[1]=Math.min(box[1],x);box[2]=Math.max(box[2],y);box[3]=Math.max(box[3],x)}
+    placed.push({wi,r,c,d});
+  };
+  const order=words.map((w,i)=>[i,w.a.length+rand()*4]).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+  const first=order.find(i=>words[i].a.length<=MAXW);
+  if(first===undefined)return {placed,box,score:0};
+  put(first,0,0,words[first].a.length>MAXW-1?0:(rand()<.5?0:1));
+  let todo=order.filter(i=>i!==first),moved=true,crosses=0;
+  while(moved){
+    moved=false;
+    for(const wi of [...todo]){
+      const w=words[wi].a;let best=null;
+      for(const [k,cell] of cells){
+        const [y,x]=k.split(',').map(Number);
+        for(let i=0;i<w.length;i++){
+          if(w[i]!==cell.ch)continue;
+          for(const d of [0,1]){
+            const r=y-(d?i:0),c=x-(d?0:i),n=fits(cells,box,w,r,c,d);
+            if(!n)continue;
+            const area=(Math.max(box[2],r+(d?w.length-1:0))-Math.min(box[0],r)+1)*(Math.max(box[3],c+(d?0:w.length-1))-Math.min(box[1],c)+1);
+            const s=n*30-area+rand()*8;
+            if(!best||s>best.s)best={r,c,d,s,n};
+          }
+        }
+      }
+      if(best){put(wi,best.r,best.c,best.d);todo=todo.filter(i=>i!==wi);crosses+=best.n;moved=true}
+    }
+  }
+  const area=(box[2]-box[0]+1)*(box[3]-box[1]+1);
+  return {placed,box,score:placed.length*1000+crosses*20-area};
+}
+function build(p){
+  if(p.grid)return p.grid;
+  const rand=rng(hash(p.id));let best=null;
+  for(let i=0;i<700;i++){const a=attempt(p.words,rand);if(!best||a.score>best.score)best=a}
+  const [r0,c0,r1,c1]=best.box,rows=r1-r0+1,cols=c1-c0+1;
+  const entries=best.placed.map(e=>({...p.words[e.wi],r:e.r-r0,c:e.c-c0,d:e.d}));
+  entries.sort((a,b)=>a.r-b.r||a.c-b.c);
+  let num=0,last='';
+  for(const e of entries){const k=e.r+','+e.c;if(k!==last){num++;last=k}e.num=num;e.cells=[...e.a].map((_,i)=>(e.r+(e.d?i:0))*cols+e.c+(e.d?0:i))}
+  entries.sort((a,b)=>a.d-b.d||a.num-b.num);
+  const left=p.words.filter((_,i)=>!best.placed.some(e=>e.wi===i)).map(w=>w.a);
+  return p.grid={rows,cols,entries,left};
+}
+
+/* ---------- state ---------- */
+let puzzles=[],P=null,G=null,S=null,sel=0,pos=0,idle=null,wrongs=0;
+let meta=store.get('cru-meta')||{level:1,current:null,done:{}};
+const save=()=>{store.set('cru-'+P.id,S);store.set('cru-meta',meta)};
+const solution=i=>{for(const e of G.entries){const k=e.cells.indexOf(i);if(k>=0)return e.a[k]}return ''};
+const isDone=e=>e.cells.every((i,k)=>S.fill[i]===e.a[k]);
+const solved=()=>G.entries.every(isDone);
+
+function open(p){
+  P=p;G=build(p);
+  S=store.get('cru-'+p.id)||{fill:{},help:G.entries.map(()=>({easy:false,letters:0,shown:false})),locked:{}};
+  meta.current=p.id;save();
+  $('title').textContent=p.title;
+  $('author').textContent=p.author?'Hecho por '+p.author:'';
+  $('screen').hidden=true;$('play').hidden=false;$('progress').hidden=false;
+  drawGrid();
+  const first=G.entries.findIndex(e=>!isDone(e));
+  if(first<0)return finished();
+  choose(first);
+}
+function drawGrid(){
+  const g=$('grid'),nums={},used=new Set();
+  G.entries.forEach(e=>{nums[e.cells[0]]=e.num;e.cells.forEach(i=>used.add(i))});
+  g.replaceChildren(...Array.from({length:G.rows*G.cols},(_,i)=>{
+    if(!used.has(i))return el('span');
+    const b=el('button',{className:'c'},el('small',{textContent:nums[i]||''}),el('span'));
+    b.dataset.i=i;return b;
+  }));
+  size();
+}
+function size(){
+  if(!G||$('play').hidden)return;
+  const box=$('gridbox'),s=Math.max(18,Math.min(48,Math.floor(Math.min((box.clientWidth-2*(G.cols-1))/G.cols,(box.clientHeight-2*(G.rows-1))/G.rows))));
+  const g=$('grid');
+  g.style.gridTemplateColumns=`repeat(${G.cols},${s}px)`;g.style.gridAutoRows=s+'px';g.style.fontSize=Math.round(s*.62)+'px';
+}
+function paint(){
+  const e=G.entries[sel],done=new Set(Object.keys(S.locked).map(Number));
+  for(const b of $('grid').children){
+    if(!b.dataset.i)continue;
+    const i=+b.dataset.i;
+    b.lastChild.textContent=S.fill[i]||'';
+    b.className='c'+(e.cells.includes(i)?' word':'')+(done.has(i)?' done':'')+(i===e.cells[pos]?' cur':'');
+  }
+  $('progress').textContent=G.entries.filter(isDone).length+' de '+G.entries.length;
+}
+function choose(n,at){
+  sel=(n+G.entries.length)%G.entries.length;
+  const e=G.entries[sel];
+  const empty=e.cells.findIndex(i=>!S.fill[i]);
+  pos=at!==undefined?at:Math.max(0,empty);
+  wrongs=0;
+  $('where').textContent=e.num+(e.d?' vertical ↓':' horizontal →')+' · '+e.a.length+' letras';
+  $('clue').textContent=e.clue;
+  $('msg').textContent='';$('msg').className='';
+  showHelp();paint();
+}
+
+/* ---------- help ladder: easier clue, first letter, more letters, answer ---------- */
+function nextHelp(){
+  const e=G.entries[sel],h=S.help[sel];
+  if(isDone(e))return null;
+  if(e.easy&&!h.easy)return 'easy';
+  const missing=e.cells.filter((i,k)=>S.fill[i]!==e.a[k]).length;
+  if(h.letters<Math.ceil(e.a.length/2)&&missing>1)return 'letter';
+  return 'word';
+}
+function showHelp(){
+  const h=S.help[sel],e=G.entries[sel],kind=nextHelp();
+  $('easy').textContent=h.easy?'Otra pista: '+e.easy:'';
+  const b=$('help');
+  b.hidden=!kind;b.dataset.sure='';
+  b.textContent=kind==='easy'?'Dame otra pista':kind==='letter'?(h.letters?'Una letra más':'Primera letra'):'Ver la palabra';
+  b.className='';
+  clearTimeout(idle);
+  if(kind)idle=setTimeout(nudge,75000);
+}
+function nudge(){
+  if($('help').hidden)return;
+  $('help').classList.add('nudge');
+  $('msg').textContent='¿Querés una ayudita?';
+}
+function help(){
+  const e=G.entries[sel],h=S.help[sel],kind=nextHelp(),b=$('help');
+  if(!kind)return;
+  if(kind==='word'&&!b.dataset.sure){b.dataset.sure='1';b.textContent='Sí, mostrarla';$('msg').textContent='¿Segura? Pensalo un ratito más.';return}
+  if(kind==='easy'){h.easy=true;$('msg').textContent=''}
+  else if(kind==='letter'){
+    const k=e.cells.findIndex((i,k)=>S.fill[i]!==e.a[k]);
+    S.fill[e.cells[k]]=e.a[k];S.locked[e.cells[k]]=1;h.letters++;$('msg').textContent='';
+    pos=Math.max(0,e.cells.findIndex(i=>!S.fill[i]));
+  }else{
+    e.cells.forEach((i,k)=>S.fill[i]=e.a[k]);h.shown=true;
+  }
+  save();showHelp();paint();check(kind==='word');
+}
+
+/* ---------- typing ---------- */
+function type(ch){
+  const e=G.entries[sel];if(isDone(e))return;
+  while(pos<e.cells.length-1&&S.locked[e.cells[pos]])pos++;
+  const i=e.cells[pos];
+  if(!S.locked[i])S.fill[i]=ch;
+  let n=pos+1;while(n<e.cells.length&&S.locked[e.cells[n]])n++;
+  if(n<e.cells.length)pos=n;
+  $('help').classList.remove('nudge');
+  clearTimeout(idle);idle=setTimeout(nudge,75000);
+  save();paint();check();
+}
+function erase(){
+  const e=G.entries[sel];
+  if(!S.fill[e.cells[pos]]||S.locked[e.cells[pos]]){let p=pos-1;while(p>=0&&S.locked[e.cells[p]])p--;if(p>=0)pos=p}
+  const i=e.cells[pos];if(!S.locked[i])delete S.fill[i];
+  save();paint();
+}
+const CHEERS=['¡Muy bien!','¡Eso es!','¡Genial!','¡Bravo!','¡Qué bien pensado!'];
+function check(shown){
+  const e=G.entries[sel];
+  // lock every finished word, including ones completed through a crossing
+  let newly=false;
+  G.entries.forEach(x=>{if(isDone(x)&&x.cells.some(i=>!S.locked[i])){x.cells.forEach(i=>S.locked[i]=1);newly=true}else if(x===e&&shown)newly=true});
+  if(newly){
+    save();
+    if(solved()){paint();setTimeout(finished,900);return}
+  }
+  if(isDone(e)){
+    const from=sel;
+    let n=sel;do{n=(n+1)%G.entries.length}while(isDone(G.entries[n])&&n!==from);
+    choose(n);
+    $('msg').textContent=shown?'Era '+e.a+'. Seguimos.':CHEERS[Math.floor(Math.random()*CHEERS.length)]+' '+e.a;
+    $('msg').className=shown?'':'good';
+    return;
+  }
+  if(e.cells.every(i=>S.fill[i])){
+    const right=e.cells.filter((i,k)=>S.fill[i]===e.a[k]).length;
+    e.cells.forEach((i,k)=>{if(S.fill[i]!==e.a[k])$('grid').children[i].classList.add('bad')});
+    $('msg').textContent='Todavía no. '+(right===1?'Hay 1 letra bien.':'Hay '+right+' letras bien.');
+    $('msg').className='';
+    pos=e.cells.findIndex((i,k)=>S.fill[i]!==e.a[k]);
+    if(++wrongs>=2){$('help').classList.add('nudge')}
+  }
+}
+
+/* ---------- screens ---------- */
+function screen(...kids){
+  clearTimeout(idle);
+  $('play').hidden=true;$('progress').hidden=true;
+  $('screen').hidden=false;$('screen').replaceChildren(...kids);$('screen').scrollTop=0;
+}
+function pickNext(){
+  const todo=puzzles.filter(p=>!meta.done[p.id]&&p!==P);
+  // family puzzles first, then the level closest to how she has been doing
+  todo.sort((a,b)=>(b.family?1:0)-(a.family?1:0)||Math.abs(a.level-meta.level)-Math.abs(b.level-meta.level));
+  return todo[0];
+}
+function finished(){
+  const total=S.help.reduce((n,h)=>n+(h.easy?1:0)+h.letters+(h.shown?3:0),0),per=total/G.entries.length;
+  if(!meta.done[P.id]){
+    meta.done[P.id]=true;
+    if(per<.5)meta.level=Math.min(3,P.level+1);else if(per>1.5)meta.level=Math.max(1,P.level-1);else meta.level=P.level;
+    save();
+  }
+  const alone=S.help.filter(h=>!h.easy&&!h.letters&&!h.shown).length;
+  const next=pickNext();
+  $('title').textContent=P.title;
+  screen(el('h2',{textContent:'🎉 ¡Lo terminaste!'}),
+    el('p',{textContent:alone?`Sacaste ${alone} de ${G.entries.length} palabras sin ninguna ayuda.`:'Completaste todas las palabras.'}),
+    ...(next?[el('button',{className:'big primary',textContent:'Hacer otro: '+next.title,onclick:()=>open(next)})]:[el('p',{textContent:'Ya hiciste todos. ¡Pronto habrá más!'})]),
+    el('button',{className:'big',textContent:'Ver mi crucigrama',onclick:()=>{$('screen').hidden=true;$('play').hidden=false;$('progress').hidden=false;size();choose(0,0)}}));
+}
+function list(){
+  $('title').textContent='Mis crucigramas';$('author').textContent='';
+  screen(...puzzles.map(p=>{
+    const b=el('button',{className:'big',textContent:(meta.done[p.id]?'✅ ':'')+p.title,onclick:()=>open(p)});
+    b.append(el('span',{textContent:['Fácil','Intermedio','Difícil'][p.level-1]+(p.author?' · de '+p.author:'')+(meta.done[p.id]?' · terminado':'')}));
+    return b;
+  }),...(meta.done[P&&P.id]?[el('button',{className:'big',textContent:'Empezar este de nuevo',onclick:()=>{delete meta.done[P.id];store.set('cru-'+P.id,null);open(P)}})]:[]));
+}
+function review(){ // for the family: address ending in #revisar
+  $('title').textContent='Revisión';
+  screen(el('p',{textContent:'Para quien arma los crucigramas. Acá se ven las respuestas.'}),...puzzles.map(p=>{
+    const g=build(p),rows=Array.from({length:g.rows},()=>Array(g.cols).fill('·'));
+    g.entries.forEach(e=>[...e.a].forEach((ch,i)=>rows[e.r+(e.d?i:0)][e.c+(e.d?0:i)]=ch));
+    const box=el('div',{className:'review'},el('b',{textContent:p.title+' ('+g.entries.length+' palabras)'}),el('pre',{textContent:rows.map(r=>r.join(' ')).join('\n')}));
+    if(g.left.length)box.append(el('div',{className:'warn',textContent:'No entraron: '+g.left.join(', ')+'. Cambialas por otras que compartan letras (máximo '+MAXW+' letras).'}));
+    return box;
+  }),el('button',{className:'big primary',textContent:'Volver a jugar',onclick:()=>{location.hash='';start()}}));
+}
+
+/* ---------- start ---------- */
+function load(){
+  const built=toPuzzles(BUILT_IN);
+  const family=toPuzzles(store.get('cru-sheet')||'').map(p=>({...p,family:true}));
+  puzzles=[...family.reverse(),...built];
+}
+function start(){
+  load();
+  if(location.hash==='#revisar')return review();
+  const current=puzzles.find(p=>p.id===meta.current);
+  open(current||puzzles.find(p=>!meta.done[p.id]&&p.family)||puzzles.find(p=>!meta.done[p.id])||puzzles[0]);
+}
+async function refresh(){ // pull the family's sheet, keep the last good copy for offline use
+  if(!SHEET)return;
+  try{
+    const res=await fetch(SHEET+(SHEET.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store'});
+    const text=await res.text();
+    if(!res.ok||!toPuzzles(text).length)return;
+    if(text!==store.get('cru-sheet')){store.set('cru-sheet',text);load();if(!$('screen').hidden){location.hash==='#revisar'?review():list()}}
+  }catch(e){}
+}
+'QWERTYUIOP|ASDFGHJKLÑ|ZXCVBNM⌫'.split('|').forEach(row=>$('keys').append(el('div',{className:'kr'},...[...row].map(k=>
+  el('button',{textContent:k,className:k==='⌫'?'wide':'',ariaLabel:k==='⌫'?'Borrar':k,onclick:()=>k==='⌫'?erase():type(k)})))));
+$('grid').onclick=ev=>{
+  const b=ev.target.closest('.c');if(!b)return;
+  const i=+b.dataset.i,here=G.entries.map((e,n)=>({e,n})).filter(x=>x.e.cells.includes(i));
+  // tapping a crossing again switches direction
+  const cur=here.findIndex(x=>x.n===sel);
+  const pick=cur<0?here.find(x=>!isDone(x.e))||here[0]:(i===G.entries[sel].cells[pos]&&here.length>1?here[1-cur]:here[cur]);
+  choose(pick.n,pick.e.cells.indexOf(i));
+};
+$('prev').onclick=()=>choose(sel-1);
+$('next').onclick=()=>choose(sel+1);
+$('help').onclick=help;
+$('bList').onclick=()=>$('screen').hidden||location.hash==='#revisar'?list():open(P);
+addEventListener('keydown',ev=>{
+  if($('play').hidden||ev.metaKey||ev.ctrlKey||ev.altKey)return;
+  if(ev.key==='Backspace'){ev.preventDefault();erase()}
+  else if(/^[a-zñáéíóúü]$/i.test(ev.key))type(clean(ev.key));
+});
+new ResizeObserver(size).observe($('gridbox'));
+addEventListener('hashchange',start);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+start();refresh();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
