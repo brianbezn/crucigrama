@@ -62,6 +62,16 @@ header{display:flex;align-items:center;gap:8px}
 .review pre{font:700 14px/1.2 ui-monospace,Menlo,monospace;overflow-x:auto}
 .warn{color:#a33b00;font-weight:700}
 @media (max-height:700px){.kr button{height:42px}#keys{gap:5px}#helprow{margin:4px 0;min-height:40px}#help{padding:6px 12px}#cluetext{min-height:70px}#clue{font-size:17px}#easy{font-size:15px}}
+
+#bMute{padding:5px 9px;font-size:18px;line-height:1}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20}
+.c.pop{animation:pop .6s cubic-bezier(.3,1.6,.5,1) both;animation-delay:var(--d,0ms);z-index:1}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.3);background:#7fdc93}100%{transform:scale(1)}}
+#banner{position:fixed;left:0;right:0;top:34%;z-index:21;text-align:center;font-size:clamp(40px,13vw,72px);font-weight:700;color:#fff;text-shadow:0 3px 0 #1f4fbf,0 0 18px rgba(31,79,191,.7),0 0 4px #1f4fbf;pointer-events:none;animation:banner 3s ease both}
+@keyframes banner{0%{transform:scale(.3) rotate(-6deg);opacity:0}12%{transform:scale(1.15) rotate(2deg);opacity:1}22%{transform:scale(1) rotate(0)}85%{opacity:1}100%{transform:scale(1.05);opacity:0}}
+.hooray{animation:hooray .8s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes hooray{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.c.pop,#banner,.hooray{animation:none}.c.pop{background:#7fdc93}}
 #app{padding-top:max(6px,env(safe-area-inset-top));padding-bottom:max(6px,env(safe-area-inset-bottom))}
 </style></head><body>
 <div id="app">
@@ -69,6 +79,7 @@ header{display:flex;align-items:center;gap:8px}
     <button id="bList" class="quiet">☰ Crucigramas</button>
     <div class="ttl"><b id="title"></b><span id="author"></span></div>
     <span id="progress"></span>
+    <button id="bMute" class="quiet" aria-label="Silenciar">🔊</button>
   </header>
 
   <main id="play">
@@ -88,9 +99,11 @@ header{display:flex;align-items:center;gap:8px}
 
   <main id="screen" hidden></main>
 </div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="banner" hidden aria-live="assertive">¡Lo lograste!</div>
 <script src="config.js"></script>
 <script>
-const BUILT_IN="crucigrama,palabra,pista,pista facil,nivel,autor\nEn la cocina,milanesa,Se pasa por huevo y pan rallado antes de freírla,\"Con salsa, jamón y queso es a la napolitana\",1,\nEn la cocina,empanada,Va rellena y se cierra con un repulgue,Las de Salta y Tucumán son famosas,1,\nEn la cocina,cebolla,Te hace llorar cuando la cortás,\"Tiene muchas capas y va en la salsa\",1,\nEn la cocina,sartén,Tiene mango y sirve para freír,El que la tiene por el mango manda,1,\nEn la cocina,asado,Reunión del domingo alrededor de la parrilla,Al que lo hace se le pide un aplauso,1,\nEn la cocina,horno,Ahí se cocina el bizcochuelo,Suele estar debajo de las hornallas,1,\nEn la cocina,mate,Se ceba y se toma con bombilla,Se comparte en ronda y lleva yerba,1,\nEn la cocina,flan,\"Postre que se sirve con crema o dulce de leche\",\"Lleva huevos, leche y caramelo\",1,\nRefranes de siempre,madruga,\"Al que ______, Dios lo ayuda\",Quiere decir que se levanta muy temprano,2,\nRefranes de siempre,corriente,\"Camarón que se duerme, se lo lleva la ______\",Es el agua del río que avanza,2,\nRefranes de siempre,cuchillo,\"En casa de herrero, ______ de palo\",Sirve para cortar la carne,2,\nRefranes de siempre,dientes,A caballo regalado no se le miran los ______,Te los cepillás todos los días,2,\nRefranes de siempre,perro,______ que ladra no muerde,El mejor amigo del hombre,2,\nRefranes de siempre,tarde,Más vale ______ que nunca,Viene después del mediodía,2,\nRefranes de siempre,gatos,De noche todos los ______ son pardos,Dicen miau,2,\nRefranes de siempre,agua,\"______ que no has de beber, dejala correr\",Sale de la canilla,2,\nNoche de tango,bandoneón,\"Instrumento con fuelle, el alma del tango\",Lo tocaba Aníbal Troilo,3,\nNoche de tango,Piazzolla,Compositor de «Adiós Nonino»,Su nombre era Astor,3,\nNoche de tango,caminito,Calle de La Boca con casas de colores,También es el nombre de un tango muy famoso,3,\nNoche de tango,milonga,Lugar donde se va a bailar tango,También es un ritmo más rápido y alegre,3,\nNoche de tango,Gardel,El Zorzal Criollo,Cantaba «El día que me quieras»,3,\nNoche de tango,arrabal,Barrio de las orillas muy nombrado en las letras,Es como decir suburbio,3,\nNoche de tango,pista,Ahí giran las parejas que bailan,Los aviones aterrizan en otra,3,\nNoche de tango,vals,Ritmo de tres tiempos que se baila girando,No puede faltar en los quince,3,\n";
+const BUILT_IN="crucigrama,palabra,pista,pista facil,nivel,autor\nCrucigrama 1,guitarra,Instrumento de seis cuerdas,Se rasguea en las reuniones con amigos,1,\nCrucigrama 1,pescado,Animal que sale del mar y se sirve en filet,Nada y tiene escamas,1,\nCrucigrama 1,abrigo,Prenda gruesa para el invierno,Se pone encima de la ropa cuando hace frío,1,\nCrucigrama 1,mercado,Lugar donde se compran verduras y frutas,Los puesteros pregonan sus precios,1,\nCrucigrama 1,helado,Postre frío que se toma en cucurucho,Los hay de dulce de leche y de frutilla,1,\nCrucigrama 1,verano,Estación más calurosa del año,Viene después de la primavera,1,\nCrucigrama 1,tomate,Fruto rojo que no falta en la ensalada,Con él se hace la salsa para los fideos,1,\nCrucigrama 1,naranja,Fruta cuyo jugo se toma en el desayuno,Tiene el mismo nombre que su color,1,\nCrucigrama 2,teatro,Edificio donde se ven obras con actores,Se apagan las luces y sube el telón,1,\nCrucigrama 2,cocina,Habitación de la casa donde se prepara la comida,Ahí están la heladera y las hornallas,1,\nCrucigrama 2,almohada,Sobre ella se apoya la cabeza para dormir,Va en la cama y se rellena con plumas,1,\nCrucigrama 2,escalera,Sirve para subir de un piso a otro,Tiene peldaños,1,\nCrucigrama 2,abuela,Madre de la madre o del padre,La que más mima a los nietos,1,\nCrucigrama 2,paraguas,Útil para no mojarse cuando llueve,Se abre con un botón y se lleva los días de lluvia,1,\nCrucigrama 2,ventana,Abertura en la pared por donde entra la luz,Se abre para ventilar y tiene vidrio,1,\nCrucigrama 2,cuaderno,Se escribe en sus hojas en la escuela,Tiene tapa y renglones,1,\nCrucigrama 3,reloj,Marca las horas,Se lleva en la muñeca o cuelga de la pared,1,\nCrucigrama 3,manzana,Fruta que comió Blancanieves y le hizo mal,Es roja o verde y crece en un árbol,1,\nCrucigrama 3,balcón,Saliente de una casa con barandilla donde se toma el fresco,Ahí se sale a regar las plantas en un departamento,1,\nCrucigrama 3,pájaro,Animal con plumas y pico que vuela,Canta en las ramas por la mañana,1,\nCrucigrama 3,cortina,Tela que cuelga delante de la ventana,Se corre para que no entre el sol,1,\nCrucigrama 3,pelota,Se patea en la cancha,Es redonda y la persiguen veintidós jugadores,1,\nCrucigrama 3,zapato,Calzado que cubre el pie,Se ata con cordones,1,\nCrucigrama 3,jardín,Terreno con plantas y flores junto a la casa,Ahí crecen las rosas,1,\nCrucigrama 3,playa,Orilla del mar cubierta de arena,Allí se arma la sombrilla,1,\nCrucigrama 4,cerradura,Agujero donde se mete la llave,Está en la puerta,2,\nCrucigrama 4,farmacia,Allí se venden los remedios,Tiene una cruz verde en la puerta,2,\nCrucigrama 4,campana,Instrumento de metal que suena al golpearla,Se la oye en la iglesia los domingos,2,\nCrucigrama 4,espejo,Superficie en la que uno ve su reflejo,Cuelga del baño y devuelve la imagen,2,\nCrucigrama 4,aceituna,Fruto del olivo que se come en el aperitivo,Con ella se hace el aceite,2,\nCrucigrama 4,tortuga,Animal de caparazón que camina muy despacio,Gana la carrera en la fábula de la liebre,2,\nCrucigrama 4,sandalia,Calzado abierto que se usa en verano,Deja los dedos al aire,2,\nCrucigrama 4,semáforo,Regula el tránsito con tres luces,Si está en rojo hay que frenar,2,\nCrucigrama 5,bufanda,Prenda larga que abriga el cuello,Se tejía con lana en invierno,2,\nCrucigrama 5,estación,Lugar donde para el tren,Hay andenes y boleterías,2,\nCrucigrama 5,tijera,Herramienta de dos hojas para cortar tela o papel,Tiene dos agujeros para los dedos,2,\nCrucigrama 5,océano,Inmensa extensión de agua salada entre continentes,El Atlántico y el Pacífico son dos,2,\nCrucigrama 5,montaña,Gran elevación natural del terreno,Los alpinistas la escalan,2,\nCrucigrama 5,cartero,Reparte las cartas de casa en casa,Trae el correo todos los días,2,\nCrucigrama 5,caramelo,Golosina dulce que se chupa,Viene envuelta en papel de colores,2,\nCrucigrama 5,almacén,Comercio de barrio donde se compra de todo un poco,Ahí se pide fiado,2,\nCrucigrama 6,ciudad,Población grande con muchas calles y edificios,Buenos Aires es la más famosa del país,2,\nCrucigrama 6,panadero,Amasa y hornea el pan,Se levanta de madrugada,2,\nCrucigrama 6,teléfono,Aparato para hablar con alguien que está lejos,Suena cuando alguien llama,2,\nCrucigrama 6,mariposa,Insecto de alas coloridas que antes fue oruga,Revolotea entre las flores,2,\nCrucigrama 6,carretera,Camino ancho por donde circulan los autos,Une una ciudad con otra,2,\nCrucigrama 6,librería,Tienda donde se venden libros,Ahí se encuentran novelas y diccionarios,2,\nCrucigrama 6,esquina,Lugar donde se cruzan dos calles,Ahí estaba el almacén del barrio,2,\nCrucigrama 6,tormenta,Lluvia fuerte con truenos y relámpagos,Después de ella sale el arcoíris,2,\nCrucigrama 7,laberinto,Lugar de caminos confusos del que cuesta salir,El Minotauro vivía en uno,3,\nCrucigrama 7,obelisco,Monumento de Buenos Aires sobre la avenida 9 de Julio,Es alto blanco y puntiagudo,3,\nCrucigrama 7,Neruda,Poeta chileno de «Veinte poemas de amor»,Ganó el Nobel de Literatura en 1971,3,\nCrucigrama 7,alfajor,Dulce de dos tapas con dulce de leche en el medio,El de maicena y coco es muy querido,3,\nCrucigrama 7,arrabal,Barrio de las orillas que nombran las letras de tango,Es como decir suburbio,3,\nCrucigrama 7,Caminito,Calle de La Boca con casas de colores,También es un tango muy famoso,3,\nCrucigrama 7,sinónimo,Palabra que significa lo mismo que otra,«Contento» es el de «feliz»,3,\nCrucigrama 7,Quino,Dibujante argentino que creó a Mafalda,Su nombre verdadero era Joaquín Lavado,3,\nCrucigrama 8,biblioteca,Lugar con muchos libros para consultar o leer,Se pide silencio ahí dentro,3,\nCrucigrama 8,Patagonia,Región del extremo sur del país con vientos y glaciares,Allí está el Perito Moreno,3,\nCrucigrama 8,Mafalda,Nena de las tiras de Quino a la que no le gusta la sopa,Siempre se preocupa por el mundo,3,\nCrucigrama 8,Iguazú,Río y cataratas que comparte Misiones con Brasil,La Garganta del Diablo es su salto más famoso,3,\nCrucigrama 8,Quijote,Caballero que peleó contra los molinos de viento,Su escudero se llamaba Sancho,3,\nCrucigrama 8,vendimia,Cosecha de la uva,Es la gran fiesta de Mendoza,3,\nCrucigrama 8,trueno,Estruendo que se oye después del rayo,Asusta a los perros,3,\nCrucigrama 8,Gardel,El Zorzal Criollo,Cantaba «El día que me quieras»,3,\nCrucigrama 9,nostalgia,Tristeza dulce por algo que se vivió y ya pasó,Se siente al mirar fotos viejas,3,\nCrucigrama 9,zamba,Danza de pañuelos y cortejo que es baile nacional,Se baila con un pañuelo en la mano,3,\nCrucigrama 9,milonga,Salón donde se baila tango,También es un ritmo más rápido y alegre,3,\nCrucigrama 9,Ushuaia,Ciudad considerada la más austral del mundo,Queda en Tierra del Fuego,3,\nCrucigrama 9,telescopio,Instrumento para observar los astros,Permite ver los anillos de Saturno,3,\nCrucigrama 9,Borges,Escritor argentino autor de «El Aleph»,Era ciego y amaba las bibliotecas,3,\nCrucigrama 9,Cortázar,Autor de la novela «Rayuela»,Escritor argentino nacido en Bruselas,3,\n";
 const $=id=>document.getElementById(id);
 const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n};
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -199,6 +212,84 @@ function build(p){
   return p.grid={rows,cols,entries,left};
 }
 
+
+/* ---------- sounds and celebration ---------- */
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let AC=null,muted=!!store.get('cru-mute');
+function audio(){
+  if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+  if(AC&&AC.state==='suspended')AC.resume();
+  return AC;
+}
+function tone(f,t0,dur,type,vol){
+  const a=muted?null:audio();if(!a)return;
+  const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+t0;
+  o.type=type||'sine';o.frequency.value=f;
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.015);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+dur+.05);
+}
+const SND={
+  key:()=>tone(660,0,.05,'triangle',.05),
+  wrong:()=>{tone(220,0,.22,'sine',.12);tone(185,.12,.28,'sine',.1)},
+  word:()=>[523.25,659.25,783.99,1046.5].forEach((f,i)=>{tone(f,i*.085,.38,'sine',.17);tone(f*2,i*.085,.2,'triangle',.04)}),
+  win:()=>{
+    [523.25,659.25,783.99,1046.5,783.99,1046.5,1318.5].forEach((f,i)=>{tone(f,i*.14,.5,'triangle',.16);tone(f/2,i*.14,.5,'sine',.1)});
+    [1046.5,1318.5,1568,2093].forEach((f,i)=>tone(f,1.1+i*.12,.9,'sine',.12));
+  }
+};
+const sfx=n=>{if(!muted)SND[n]()};
+function showMute(){const b=$('bMute');b.textContent=muted?'🔇':'🔊';b.setAttribute('aria-label',muted?'Activar el sonido':'Silenciar');}
+
+let bits=[],raf=0;
+function confetti(x,y,n,power){
+  if(calm)return;
+  const cv=$('fx'),dpr=devicePixelRatio||1;
+  if(cv.width!==innerWidth*dpr||cv.height!==innerHeight*dpr){cv.width=innerWidth*dpr;cv.height=innerHeight*dpr}
+  const colors=['#ffd21f','#1f4fbf','#e0412f','#2e9d4f','#ff8fb1','#7a4fd6','#ffffff'];
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2,v=(.4+Math.random())*power;
+    bits.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-power*.5,w:6+Math.random()*7,h:4+Math.random()*6,r:Math.random()*6,vr:(Math.random()-.5)*.4,c:colors[i%colors.length],life:70+Math.random()*60});
+  }
+  if(!raf)raf=requestAnimationFrame(frame);
+}
+function frame(){
+  const cv=$('fx'),ctx=cv.getContext('2d'),dpr=devicePixelRatio||1;
+  ctx.clearRect(0,0,cv.width,cv.height);
+  bits=bits.filter(b=>b.life>0&&b.y<innerHeight+30);
+  for(const b of bits){
+    b.vy+=.22;b.vx*=.99;b.x+=b.vx;b.y+=b.vy;b.r+=b.vr;b.life--;
+    ctx.save();ctx.translate(b.x*dpr,b.y*dpr);ctx.rotate(b.r);ctx.globalAlpha=Math.min(1,b.life/25);ctx.fillStyle=b.c;ctx.fillRect(-b.w*dpr/2,-b.h*dpr/2,b.w*dpr,b.h*dpr);ctx.restore();
+  }
+  raf=bits.length?requestAnimationFrame(frame):0;
+  if(!raf)ctx.clearRect(0,0,cv.width,cv.height);
+}
+let popping=new Map(); // cell index -> delay in ms
+function pop(cells,gap){
+  cells.forEach((i,k)=>popping.set(i,k*gap));
+  paint();
+  setTimeout(()=>{cells.forEach(i=>popping.delete(i));paint()},900+cells.length*gap);
+}
+function centre(cells){
+  const r=cells.map(i=>$('grid').children[i].getBoundingClientRect());
+  return [r.reduce((a,b)=>a+b.left+b.width/2,0)/r.length,r.reduce((a,b)=>a+b.top+b.height/2,0)/r.length];
+}
+function cheer(entries){ // one or more words just finished
+  entries.forEach(e=>pop(e.cells,calm?0:70));
+  sfx('word');
+  const [x,y]=centre(entries.flatMap(e=>e.cells));
+  confetti(x,y,26*entries.length,7);
+}
+function bigCheer(){ // the whole puzzle
+  const all=G.entries.flatMap(e=>e.cells).filter((c,i,a)=>a.indexOf(c)===i);
+  pop(all,calm?0:55);
+  sfx('win');
+  $('banner').hidden=false;
+  const w=innerWidth;
+  [[.2,.45],[.8,.4],[.5,.3]].forEach(([fx,fy],k)=>setTimeout(()=>confetti(w*fx,innerHeight*fy,90,11),k*350));
+  [1900,2600].forEach(t=>setTimeout(()=>confetti(Math.random()*w,innerHeight*.35,70,10),t));
+  setTimeout(()=>{$('banner').hidden=true},3000);
+}
+
 /* ---------- state ---------- */
 let puzzles=[],P=null,G=null,S=null,sel=0,pos=0,idle=null,wrongs=0;
 let meta=store.get('cru-meta')||{level:1,current:null,done:{}};
@@ -241,7 +332,8 @@ function paint(){
     if(!b.dataset.i)continue;
     const i=+b.dataset.i;
     b.lastChild.textContent=S.fill[i]||'';
-    b.className='c'+(e.cells.includes(i)?' word':'')+(done.has(i)?' done':'')+(i===e.cells[pos]?' cur':'');
+    b.className='c'+(e.cells.includes(i)?' word':'')+(done.has(i)?' done':'')+(i===e.cells[pos]?' cur':'')+(popping.has(i)?' pop':'');
+    if(popping.has(i))b.style.setProperty('--d',popping.get(i)+'ms');
   }
   $('progress').textContent=G.entries.filter(isDone).length+' de '+G.entries.length;
 }
@@ -306,6 +398,7 @@ function type(ch){
   if(n<e.cells.length)pos=n;
   $('help').classList.remove('nudge');
   clearTimeout(idle);idle=setTimeout(nudge,75000);
+  sfx('key');
   save();paint();check();
 }
 function erase(){
@@ -318,12 +411,13 @@ const CHEERS=['¡Muy bien!','¡Eso es!','¡Genial!','¡Bravo!','¡Qué bien pens
 function check(shown){
   const e=G.entries[sel];
   // lock every finished word, including ones completed through a crossing
-  let newly=false;
-  G.entries.forEach(x=>{if(isDone(x)&&x.cells.some(i=>!S.locked[i])){x.cells.forEach(i=>S.locked[i]=1);newly=true}else if(x===e&&shown)newly=true});
+  let newly=false;const fresh=[];
+  G.entries.forEach(x=>{if(isDone(x)&&x.cells.some(i=>!S.locked[i])){x.cells.forEach(i=>S.locked[i]=1);newly=true;fresh.push(x)}else if(x===e&&shown)newly=true});
   if(newly){
     save();
-    if(solved()){paint();setTimeout(finished,900);return}
+    if(solved()){paint();bigCheer();setTimeout(finished,3300);return}
   }
+  if(fresh.length&&!shown)setTimeout(()=>cheer(fresh),30);
   if(isDone(e)){
     const from=sel;
     let n=sel;do{n=(n+1)%G.entries.length}while(isDone(G.entries[n])&&n!==from);
@@ -335,6 +429,7 @@ function check(shown){
   if(e.cells.every(i=>S.fill[i])){
     const right=e.cells.filter((i,k)=>S.fill[i]===e.a[k]).length;
     e.cells.forEach((i,k)=>{if(S.fill[i]!==e.a[k])$('grid').children[i].classList.add('bad')});
+    sfx('wrong');
     $('msg').textContent='Todavía no. '+(right===1?'Hay 1 letra bien.':'Hay '+right+' letras bien.');
     $('msg').className='';
     pos=e.cells.findIndex((i,k)=>S.fill[i]!==e.a[k]);
@@ -364,7 +459,7 @@ function finished(){
   const alone=S.help.filter(h=>!h.easy&&!h.letters&&!h.shown).length;
   const next=pickNext();
   $('title').textContent=P.title;
-  screen(el('h2',{textContent:'🎉 ¡Lo terminaste!'}),
+  screen(el('h2',{textContent:'🎉 ¡Lo terminaste!',className:'hooray'}),
     el('p',{textContent:alone?`Sacaste ${alone} de ${G.entries.length} palabras sin ninguna ayuda.`:'Completaste todas las palabras.'}),
     ...(next?[el('button',{className:'big primary',textContent:'Hacer otro: '+next.title,onclick:()=>open(next)})]:[el('p',{textContent:'Ya hiciste todos. ¡Pronto habrá más!'})]),
     el('button',{className:'big',textContent:'Ver mi crucigrama',onclick:()=>{$('screen').hidden=true;$('play').hidden=false;$('progress').hidden=false;size();choose(0,0)}}));
@@ -422,6 +517,8 @@ $('grid').onclick=ev=>{
 $('prev').onclick=()=>choose(sel-1);
 $('next').onclick=()=>choose(sel+1);
 $('help').onclick=help;
+$('bMute').onclick=()=>{muted=!muted;store.set('cru-mute',muted);showMute();if(!muted){audio();SND.key()}};
+showMute();
 $('bList').onclick=()=>$('screen').hidden||location.hash==='#revisar'?list():open(P);
 addEventListener('keydown',ev=>{
   if($('play').hidden||ev.metaKey||ev.ctrlKey||ev.altKey)return;
